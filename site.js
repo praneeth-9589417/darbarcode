@@ -35,14 +35,14 @@ function store(){
 }
 let toastTimer;
 function notice(text){const el=$('#message');el.textContent=text;el.classList.add('show');clearTimeout(toastTimer);toastTimer=setTimeout(()=>el.classList.remove('show'),2700)}
-let page='challenges',current=null,editor=null,busy=false,cycle=0,tab='problem',level='All',lastResult=null,visual=null;
+let page='challenges',current=null,editor=null,busy=false,cycle=0,tab='problem',level='All',topic='All',searchTerm='',lastResult=null,visual=null;
 const main=$('#main'),header=$('#header'),modal=$('#panel'),score=$('#score');
 score.volume=.38;
 function isMarked(id){return saved.marked.includes(id)}
 function solved(){return tasks.filter(t=>saved.solved[t.id]).length}
 function menu(){
  const group=current?'challenges':page;
- header.innerHTML='<div class="nav-wrap"><a class="wordmark" href="#challenges"><img src="crown.svg" width="46" height="39" alt="">DarbarCode</a><nav aria-label="Main">'+[['challenges','Challenges','challenges'],['playground','Playground','terminal'],['saved','Saved','save']].map(([id,label,svg])=>'<a href="#'+id+'" '+(id===group?'aria-current="page"':'')+'>'+icon(svg,18)+label+'</a>').join('')+'</nav><div class="nav-actions">'+action('sound','Play music','mute','music')+'<span class="bar"></span><button data-act="progress" class="prog" title="View progress">'+icon('trophy')+'<span id="doneCount">'+solved()+' / 3</span><span class="solved-text">solved</span></button></div></div>';
+ header.innerHTML='<div class="nav-wrap"><a class="wordmark" href="#challenges"><img src="crown.svg" width="46" height="39" alt="">DarbarCode</a><nav aria-label="Main">'+[['challenges','Challenges','challenges'],['playground','Playground','terminal'],['saved','Saved','save']].map(([id,label,svg])=>'<a href="#'+id+'" '+(id===group?'aria-current="page"':'')+'>'+icon(svg,18)+label+'</a>').join('')+'</nav><div class="nav-actions">'+action('sound','Play music','mute','music')+'<span class="bar"></span><button data-act="progress" class="prog" title="View progress">'+icon('trophy')+'<span id="doneCount">'+solved()+' / '+tasks.length+'</span><span class="solved-text">solved</span></button></div></div>';
  musicState();
 }
 function musicState(){
@@ -58,18 +58,32 @@ function bookmark(t){
 function footer(){
  return '<footer><div><img src="crown.svg" alt="" width="29" height="24"> DarbarCode</div><a href="#playground">Python playground</a><button data-act="help">How it works</button></footer>'
 }
+function illustration(t){
+ if(!t.key)return '<img src="'+t.image+'.webp" alt="'+t.art+'">';
+ const i=+t.image.slice(5)-1;
+ return '<span class="miniature" role="img" aria-label="'+safe(t.art)+'"><i style="background-image:url(court'+(1+Math.floor(i/4))+'.webp);background-position:'+(i%2?'99.3%':'0.7%')+' '+(i%4>=2?'99.3%':'0.7%')+'"></i></span>';
+}
 function card(t){
  const badge=saved.solved[t.id]?'<span class="cleared">'+icon('check',15)+'Solved</span>':'';
- return '<article class="card"><a class="cardlink" href="#challenge/'+t.id+'"><div class="card-art '+t.image+'"><img src="'+t.image+'.webp" alt="'+t.art+'">'+badge+'</div><div class="cardtext"><div class="tags"><span>'+t.topic+'</span><i></i><span class="level '+t.level+'">'+t.level+'</span></div><h3>'+t.title+'</h3><p>'+t.tagline+'</p></div></a>'+bookmark(t)+'</article>'
+ return '<article class="card"><a class="cardlink" href="#challenge/'+t.id+'"><div class="card-art '+t.image+'">'+illustration(t)+badge+'</div><div class="cardtext"><div class="tags"><span>'+t.topic+'</span><i></i><span class="level '+t.level+'">'+t.level+'</span></div><h3>'+t.title+'</h3><p>'+t.tagline+'</p></div></a>'+bookmark(t)+'</article>'
 }
 function gallery(){
- const matches=tasks.filter(t=>(page!=='saved'||isMarked(t.id))&&(level==='All'||t.level===level));
- $('#cards').innerHTML=matches.map(card).join('')||'<div class="empty">'+icon('save',32)+'<h3>'+(level!=='All'?'No matches at this level':'No saved challenges yet')+'</h3><p>'+(level!=='All'?'Try another difficulty.':'Use the bookmark on any challenge to keep it here.')+'</p>'+(level==='All'?'<a class="button gold" href="#challenges">Browse challenges</a>':'<button class="button gold" data-act="clear-filter">Show all levels</button>')+'</div>';
+ const needle=searchTerm.trim().toLowerCase();
+ const matches=tasks.filter(t=>(page!=='saved'||isMarked(t.id))&&(level==='All'||t.level===level)&&(topic==='All'||t.topic===topic)&&[t.title,t.topic,t.tagline,t.story,t.fn,t.id].join(' ').toLowerCase().includes(needle));
+ const filters=!!needle||level!=='All'||topic!=='All';
+ $('#count').textContent=matches.length;
+ $('#cards').innerHTML=matches.map(card).join('')||'<div class="empty">'+icon(filters?'tune':'save',32)+'<h3>'+(filters?'No matching challenges':'No saved challenges yet')+'</h3><p>'+(filters?'Try a different search or remove filters.':'Use the bookmark on any challenge to keep it here.')+'</p>'+(filters?'<button class="button gold" data-act="clear-filter">Clear filters</button>':'<a class="button gold" href="#challenges">Browse challenges</a>')+'</div>';
+}
+function libraryTools(){
+ const choices=[...new Set(tasks.map(t=>t.topic))].sort();
+ return '<label class="finder"><svg aria-hidden="true" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="10" cy="10" r="7"/><path d="m15 15 6 6"/></svg><input aria-label="Search challenges" id="search" placeholder="Search challenges" type="search" maxlength="70"></label><label class="filter topic"><select id="topic" aria-label="Filter by topic"><option value="All">All topics</option>'+choices.map(s=>'<option>'+s+'</option>').join('')+'</select>'+icon('down',15)+'</label>'
 }
 function home(){
  const fav=page==='saved', next=tasks.find(t=>saved.drafts[t.id]!=null&&!saved.solved[t.id])||tasks.find(t=>!saved.solved[t.id])||tasks[0];
  main.innerHTML=(fav?'':'<section class="hero"><div class="painting"><img src="rani.webp" fetchpriority="high" alt="'+tasks[0].art+'"></div><div class="hero-inner"><div class="hero-copy"><h1>Every algorithm<br><em>has a story.</em></h1><p>Practice Python through coding challenges inspired by the royal courts of India.</p><div class="cta"><a href="#challenge/'+next.id+'" class="button gold">'+icon('code',21)+(saved.drafts[next.id]!=null&&!saved.solved[next.id]?'Continue coding':'Start coding')+'</a><button data-act="trailer" class="button film"><span>'+icon('play',16)+'</span>Watch trailer</button></div></div></div></section>')+
- '<div class="catalog '+(fav?'collection':'')+'"><div class="sectionhead"><h2>'+(fav?'Saved challenges':'Coding challenges')+'</h2><span class="rule"></span><label class="filter">'+icon('tune',16)+'<select id="difficulty" aria-label="Filter by difficulty"><option value="All">All levels</option>'+['Easy','Medium','Hard'].map(k=>'<option>'+k+'</option>').join('')+'</select>'+icon('down',15)+'</label></div><div id="cards"></div></div>'+footer();
+ '<div class="catalog '+(fav?'collection':'')+'"><div class="sectionhead"><h2>'+(fav?'Saved challenges':'Coding challenges')+' <small id="count" aria-live="polite"></small></h2><span class="rule"></span>'+libraryTools()+'<label class="filter">'+icon('tune',16)+'<select id="difficulty" aria-label="Filter by difficulty"><option value="All">All levels</option>'+['Easy','Medium','Hard'].map(k=>'<option>'+k+'</option>').join('')+'</select>'+icon('down',15)+'</label></div><div id="cards"></div></div>'+footer();
+ $('#search').oninput=e=>{searchTerm=e.target.value;gallery()};
+ $('#topic').onchange=e=>{topic=e.target.value;gallery()};
  $('#difficulty').onchange=e=>{level=e.target.value;gallery()};
  gallery();
 }
@@ -82,7 +96,7 @@ let resumeMusic=false;
 modal.onclose=()=>{modal.innerHTML='';if(resumeMusic){score.play().catch(()=>{});resumeMusic=false}};
 modal.onclick=e=>{if(e.target===modal){const r=modal.getBoundingClientRect();if(e.clientX<r.left||e.clientX>r.right||e.clientY<r.top||e.clientY>r.bottom)modal.close()}};
 function progress(){
- panel('Your progress','<img class="court" src="court.webp" alt=""><div class="progress-summary"><span>'+solved()+' of 3 challenges solved</span><progress max="3" value="'+solved()+'"></progress></div>'+tasks.map(t=>'<a class="progressrow" href="#challenge/'+t.id+'"><img src="'+t.image+'.webp" alt=""><span>'+t.title+'<small>'+(saved.solved[t.id]?'Solved':saved.drafts[t.id]!=null?'In progress':'Not started')+'</small></span>'+icon(saved.solved[t.id]?'check':'right')+'</a>').join('')+'<p class="small">'+(persistent?'Progress and drafts are saved in this browser.':'Storage is disabled. Progress lasts only until you close this page.')+'</p>');
+ panel('Your progress','<img class="court" src="court.webp" alt=""><div class="progress-summary"><span>'+solved()+' of '+tasks.length+' challenges solved</span><progress max="'+tasks.length+'" value="'+solved()+'"></progress></div>'+tasks.map(t=>'<a class="progressrow" href="#challenge/'+t.id+'"><span class="thumb">'+illustration(t)+'</span><span>'+t.title+'<small>'+(saved.solved[t.id]?'Solved':saved.drafts[t.id]!=null?'In progress':'Not started')+'</small></span>'+icon(saved.solved[t.id]?'check':'right')+'</a>').join('')+'<p class="small">'+(persistent?'Progress and drafts are saved in this browser.':'Storage is disabled. Progress lasts only until you close this page.')+'</p>');
 }
 function pretty(v){
  return (Array.isArray(v)&&v.length&&Array.isArray(v[0]))?'['+v.map(r=>JSON.stringify(r).replaceAll(',',', ')).join(',\n ')+']':(JSON.stringify(v)??'None').replaceAll(',',', ')
@@ -91,6 +105,7 @@ function brief(){
  const t=current,v=t.samples[0];return '<p>'+t.story+'</p><h3>Your task</h3><p>'+t.task+'</p><p>'+t.format+'</p><div class="example"><div class="minor">Example</div><code>'+t.fn+'('+safe(pretty(v))+')</code><div class="minor">Expected output</div><code>'+safe(pretty(answer(t,v)))+'</code></div><p>'+t.example+'</p><h3>Input limits</h3><p>'+t.constraint+'</p>'+t.hints.map((h,i)=>'<details><summary>'+icon('hint',17)+'Hint '+(i+1)+icon('down',15)+'</summary><p>'+h+'</p></details>').join('')+'<button class="textbtn" data-tab="visual">'+icon('grid',17)+'Explore the example</button>'
 }
 function showTab(which){
+ pauseTrace();
  tab=which;$$('[data-tab]',main).forEach(b=>b.setAttribute('aria-pressed',b.dataset.tab===which));
  const area=$('#lesson');area.scrollTop=0;
  if(which==='problem')area.innerHTML=brief();
@@ -103,13 +118,22 @@ function getText(){return editor?.state.doc.toString()??''}
 function putText(s){editor.dispatch({changes:{from:0,to:editor.state.doc.length,insert:s},selection:{anchor:0}}); editor.scrollDOM.scrollTop=0}
 function workspace(){
  const p=!current,t=current,id=p?'playground':t.id;
- const left=p?'':'<section class="lesson box"><div class="strip '+t.image+'"><div class="tags">'+t.topic+'<i></i><span class="level '+t.level+'">'+t.level+'</span></div><h1>'+t.title+'</h1>'+bookmark(t)+'</div><div class="tabs">'+[['problem','Problem'],['visual','Visualize'],['solution','Solution']].map(([k,s])=>'<button data-tab="'+k+'">'+s+'</button>').join('')+'</div><div id="lesson" tabindex="0"></div></section>';
- const proj=p?'<h1>'+icon('terminal',26)+'Python playground</h1><span class="small">Python runs in your browser</span>':'<a href="#challenges">'+icon('left',17)+'All challenges</a><button class="code-jump" data-act="jump">'+icon('code',17)+'Go to editor</button><div class="sibling">'+tasks.map((x,i)=>'<a class="jump '+(x===t?'active':'')+'" href="#challenge/'+x.id+'">'+safe(x.title)+'</a>').join('')+'</div>';
+ const left=p?'':'<section class="lesson box"><div class="strip '+t.image+'">'+(t.key?illustration(t):'')+'<div class="tags">'+t.topic+'<i></i><span class="level '+t.level+'">'+t.level+'</span></div><h1>'+t.title+'</h1>'+bookmark(t)+'</div><div class="tabs">'+[['problem','Problem'],['visual','Visualize'],['solution','Solution']].map(([k,s])=>'<button data-tab="'+k+'">'+s+'</button>').join('')+'</div><div id="lesson" tabindex="0"></div></section>';
+ const proj=p?'<h1>'+icon('terminal',26)+'Python playground</h1><span class="small">Python runs in your browser</span>':'<a href="#challenges">'+icon('left',17)+'All challenges</a><button class="code-jump" data-act="jump">'+icon('code',17)+'Go to editor</button><div class="sibling"><span class="small">Challenge '+(tasks.indexOf(t)+1)+' of '+tasks.length+'</span><label class="filter topic"><select id="switchChallenge" aria-label="Switch challenges">'+tasks.map(x=>'<option value="'+x.id+'" '+(x===t?'selected':'')+'>'+safe(x.title)+'</option>').join('')+'</select>'+icon('down',15)+'</label></div>';
  main.innerHTML='<div class="desk '+(p?'solo':'')+'"><div class="crumb">'+proj+'</div><div class="columns">'+left+'<div class="bench box"><div class="toolbar"><span class="lang">'+icon('code',18)+'Python 3</span><span class="written" id="savedText">'+(saved.drafts[id]!=null?'Draft saved':'')+'</span>'+action('reset','Reset code','reset')+action('copy','Copy code','copy')+action('download','Download Python file','download')+action('expand','Expand editor','expand')+'</div><div id="editor"></div><div class="controls"><span class="binding">Ctrl + Enter to run</span><button class="button '+(p?'gold':'quiet')+'" data-act="run">'+icon('play',16)+'Run code</button>'+(p?'':'<button data-act="submit" class="button gold">'+icon('check',17)+'Submit</button>')+'</div><div class="console"><div class="tabs"><button data-console="input" aria-pressed="true">'+(p?'Standard input':'Test input')+'</button><button data-console="result" aria-pressed="false" id="outputTab">Output</button></div><div class="consolepane"><div id="inputPanel">'+(p?'<label for="test">Lines to pass to input()</label>':'<div class="samples">'+t.samples.map((_,k)=>'<button data-sample="'+k+'">Case '+(k+1)+'</button>').join('')+'</div><label for="test">'+t.input+'</label>')+'<textarea id="test" rows="'+(p?3:2)+'" spellcheck="false" placeholder="'+(p?'Optional input, one line at a time':'')+'"></textarea>'+(p?'':'<div class="limit">'+t.constraint+'</div>')+'</div><div id="result" aria-live="polite" hidden>Run your code to see the output.</div></div></div></div></div></div>';
  $('#test').value=saved.inputs[id]??(p?'':JSON.stringify(t.samples[0]));
- $('#test').oninput=()=>{saved.inputs[id]=$('#test').value;store();flagSample();markOutputOld()};
+ $('#test').oninput=()=>{
+  if(t?.key){
+   visual=null;
+   if(tab==='visual'){
+    let parsed;try{parsed=JSON.parse($('#test').value)}catch{}
+    if(validInput(t,parsed))renderTrace($('#lesson'),t);
+   }
+  }
+  saved.inputs[id]=$('#test').value;store();flagSample();markOutputOld()
+ };
  flagSample();
- if(t)showTab('problem');
+ if(t){$('#switchChallenge').onchange=e=>{location.hash='challenge/'+e.target.value};showTab('problem')}
  editor=makeEditor($('#editor'),saved.drafts[id]??(p?playgroundDefault:t.starter),s=>{
    if(busy)PythonRunner.cancel();
    saved.drafts[id]=s;store();$('#savedText').textContent=persistent?'Draft saved':'Session only';
@@ -173,11 +197,12 @@ async function execute(submit){
   const states=rows.map((r,i)=>!r.error&&matches(t,r.value,answer(t,inputs[i])));
   const n=states.filter(Boolean).length,passed=n===inputs.length&&states.length===inputs.length;
   let label=submit?(passed?'Accepted':'Not yet solved'):(passed?'Example passed':rows[0].error?'Python error':'Output differs');
-  let next=tasks.find(x=>x!==t&&!saved.solved[x.id]);
+  const position=tasks.indexOf(t);
+  let next=tasks.slice(position+1).concat(tasks.slice(0,position)).find(x=>!saved.solved[x.id]);
   let html='<div class="verdict '+(passed?'good':'bad')+'">'+icon(passed?'check':'x',20)+label+(submit?' · '+n+' / '+inputs.length+' passed':'')+'</div>';
   if(passed&&submit){
-    saved.solved[t.id]=true;store();$('#doneCount').textContent=solved()+' / 3';
-    html+='<a class="textbtn" href="'+(next?'#challenge/'+next.id:'#challenges')+'">'+(next?'Next challenge · '+next.title:'All three solved · View challenges')+'</a>'
+    saved.solved[t.id]=true;store();$('#doneCount').textContent=solved()+' / '+tasks.length;
+    html+='<a class="textbtn" href="'+(next?'#challenge/'+next.id:'#challenges')+'">'+(next?'Next challenge · '+next.title:'All challenges solved · View challenges')+'</a>'
   }
   if(!submit){
     if(passed)html+='<button class="textbtn" data-act="see">Visualize this result</button>';
@@ -220,8 +245,8 @@ const actions={
   resumeMusic=!score.paused;score.pause();
   panel('DarbarCode','<video controls autoplay playsinline src="trailer.mp4" aria-label="DarbarCode trailer with instrumental music"></video>','cinema')
  },
- 'clear-filter':()=>{level='All';$('#difficulty').value=level;gallery()},
- help:()=>panel('How it works','<p>Open a challenge and complete the Python function. Choose a sample or enter your own input. Run code checks one case. Submit checks the full test set and records your progress.</p><p>Visualize lets you explore each puzzle by hand. Try solution loads a working example. The playground runs standalone scripts with optional standard input.</p><p>Python runs locally in your browser. Each run starts fresh and has a six-second time limit. Extra packages and network access are unavailable.</p>'),
+ 'clear-filter':()=>{level=topic='All';searchTerm='';$('#search').value='';$('#topic').value='All';$('#difficulty').value=level;gallery()},
+ help:()=>panel('How it works','<p>Open a challenge and complete the Python function. Choose a sample or enter your own input. Run code checks one case. Submit checks the full test set and records your progress.</p><p>Visualize lets you explore each puzzle by hand. Try solution loads a working example. In the new challenges, use Play or drag the slider to follow each step. Choose Test input in the trace menu to explore your custom case. The playground runs standalone scripts with optional standard input.</p><p>Python runs locally in your browser. Each run starts fresh and has a six-second time limit. Extra packages and network access are unavailable.</p>'),
  reset:()=>replaceCode('reset'),load:()=>replaceCode('load'),expand:toggleExpand,
  run:()=>execute(false),submit:()=>execute(true),
  see:()=>{if(!lastResult){notice('Run your latest code first.');return}visual={value:lastResult.input,output:lastResult.value};if($('.desk.expanded'))toggleExpand();showTab('visual');$('.lesson').scrollIntoView({block:'start'})},
@@ -251,8 +276,9 @@ document.addEventListener('keydown',e=>{
  if(e.key==='Escape'&&!modal.open&&$('.desk.expanded'))toggleExpand()
 });
 function route(){
+ pauseTrace();
  if(modal.open)modal.close();
- ++cycle;PythonRunner.cancel();editor?.destroy();editor=null;busy=false;level='All';visual=null;lastResult=null;
+ ++cycle;PythonRunner.cancel();editor?.destroy();editor=null;busy=false;level=topic='All';searchTerm='';visual=null;lastResult=null;
  const [view,id]=location.hash.slice(1).split('/');
  current=view==='challenge'?tasks.find(t=>t.id===id)||null:null;
  page=current?'challenge':['playground','saved'].includes(view)?view:'challenges';

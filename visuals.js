@@ -9,6 +9,7 @@ function flower(n){
  return '<svg viewBox="0 0 100 100" aria-hidden="true">'+petals+'<circle cx="50" cy="50" r="17" fill="#a33c23" stroke="#f7cd89" stroke-width="3"/><circle cx="50" cy="50" r="9" fill="#ffce5a"/></svg>';
 }
 function renderVisual(el,t){
+ if(t.key)return renderTrace(el,t);
  if(!visual)visual={value:t.samples[0]};
  let v=visual.value;
  const h='<div class="viz">';

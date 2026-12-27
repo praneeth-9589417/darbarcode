@@ -118,6 +118,7 @@ for layout in layouts:
     print()
 `;
 function validInput(t,v){
+ if(t.valid)return t.valid(v);
  const array=Array.isArray, number=(i,min,max)=> Number.isInteger(i)&&i>=min&&i<=max;
  if(t.id==='ranis')return number(v,1,9);
  if(t.id==='watchtowers')return array(v)&&number(v.length,1,1000)&&v.every(x=>number(x,1,1000000));
@@ -137,6 +138,7 @@ function layouts(n){
  search(0);boards.set(n,found);return found;
 }
 function answer(t,v){
+ if(t.key)return t.key(v);
  if(t.id==='ranis')return layouts(v);
  if(t.id==='rangoli')return v.map((_,i)=>v.map((_,r)=>v[v.length-1-r][i]));
  return v.map((h,i)=>{let j=i+1;while(j<v.length&&v[j]<=h)j++;return j-i-1});
